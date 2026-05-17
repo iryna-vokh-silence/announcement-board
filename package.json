@@ -1,0 +1,26 @@
+{
+  "name": "announcement-board",
+  "version": "1.0.0",
+  "description": "",
+  "main": "app.js",
+  "type": "module",
+  "scripts": {
+    "start": "node app.js",
+    "dev": "node --watch app.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/iryna-vokh-silence/announcement-board.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/iryna-vokh-silence/announcement-board/issues"
+  },
+  "homepage": "https://github.com/iryna-vokh-silence/announcement-board#readme",
+  "dependencies": {
+    "ejs": "^5.0.2",
+    "express": "^5.2.1"
+  }
+}
