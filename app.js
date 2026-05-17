@@ -131,10 +131,22 @@ app.get('/announcements/:id', async (req, res, next) => {
 app.delete('/announcements/:id', async (req, res, next) => {
   try {
     const id = parseInt(req.params.id, 10);
+    
+    // Перевіряємо, чи взагалі існує таке оголошення перед тим як видаляти
+    const existing = await prisma.announcement.findUnique({ where: { id } });
+    
+    if (!existing) {
+      console.log(`Оголошення з ID ${id} не знайдено або вже видалено`);
+      return res.status(204).end(); // Повертаємо успіх, ніби його й так немає
+    }
+
     await prisma.announcement.delete({ where: { id } });
-    res.status(204).end(); // No content response on successful deletion
+    console.log(`Оголошення з ID ${id} успішно видалено з бази`);
+    res.status(204).end();
   } catch (error) {
-    next(error);
+    console.error('Помилка Prisma при видаленні:', error);
+    // Повертаємо статус 500 клієнту, але НЕ упускаємо сервер!
+    res.status(500).json({ error: 'Не вдалося видалити оголошення' });
   }
 });
 
