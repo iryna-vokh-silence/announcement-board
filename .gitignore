@@ -4,3 +4,4 @@ node_modules/
 *.db-journal
 generated/
 .DS_Store
+/generated/prisma

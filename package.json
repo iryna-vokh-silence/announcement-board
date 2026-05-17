@@ -20,7 +20,12 @@
   },
   "homepage": "https://github.com/iryna-vokh-silence/announcement-board#readme",
   "dependencies": {
+    "@prisma/client": "6.19.3",
     "ejs": "^5.0.2",
     "express": "^5.2.1"
+  },
+  "devDependencies": {
+    "prisma": "6.19.3",
+    "tsx": "^4.22.1"
   }
 }

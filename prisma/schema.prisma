@@ -1,0 +1,19 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Announcement {
+  id          Int      @id @default(autoincrement())
+  title       String
+  description String
+  price       Float
+  category    String   // 'sale', 'service', 'job', 'other'
+  phone       String   // New required field
+  email       String   // New required field
+  createdAt   DateTime @default(now())
+}
