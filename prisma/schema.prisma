@@ -13,7 +13,6 @@ model Announcement {
   description String
   price       Float
   category    String   // 'sale', 'service', 'job', 'other'
-  phone       String   // New required field
-  email       String   // New required field
+  contactInfo String   // Повертаємо поле відповідно до вимог ТЗ
   createdAt   DateTime @default(now())
 }

@@ -9,98 +9,130 @@ app.use(express.urlencoded({ extended: true }));
 app.use(express.static('public'));
 app.set('view engine', 'ejs');
 
-// Regular expressions for validation
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const PHONE_REGEX = /^\+?[0-9]{10,15}$/;
-
 // ================= ROUTES =================
 
-// Route: Get all announcements (supports partial updates via HTMX)
+// 1. Homepage: List with search, sort, and pagination
 app.get('/', async (req, res, next) => {
   try {
-    const { category } = req.query;
-    
-    const whereClause = category && ['sale', 'service', 'job', 'other'].includes(category)
-      ? { category }
-      : {};
+    // Extract parameters with defaults as per criteria
+    const { search, sort = 'newest', page = '1' } = req.query;
+    const pageNum = parseInt(page, 10) || 1;
+    const perPage = 10;
+    const skip = (pageNum - 1) * perPage;
 
-    const announcements = await prisma.announcement.findMany({
-      where: whereClause,
-      orderBy: { createdAt: 'desc' },
-    });
-
-    // HTMX check: If request comes from HTMX, render ONLY the announcements grid partially
-    if (req.headers['hx-request']) {
-      return res.render('partials/announcements-grid', { announcements });
+    // Build dynamic where clause for case-insensitive search
+    const where = {};
+    if (search && search.trim() !== '') {
+      where.title = {
+        contains: search.trim(),
+      };
     }
 
-    // Standard initial page load
-    res.render('index', { 
-      title: 'Announcement Board', 
-      announcements, 
-      selectedCategory: category || 'all' 
+    // Define sorting direction
+    const orderBy = {
+      createdAt: sort === 'oldest' ? 'asc' : 'desc'
+    };
+
+    // Fetch filtered and paginated records
+    const announcements = await prisma.announcement.findMany({
+      where,
+      orderBy,
+      skip,
+      take: perPage
+    });
+
+    // Count total records for pagination links
+    const total = await prisma.announcement.count({ where });
+    const totalPages = Math.ceil(total / perPage);
+
+    // Render main view
+    res.render('index', {
+      title: 'Announcement Board',
+      announcements,
+      search: search || '',
+      sort,
+      currentPage: pageNum,
+      totalPages
     });
   } catch (error) {
     next(error);
   }
 });
 
-// Route: Show form
-app.get('/new', (req, res) => {
-  res.render('new', { title: 'Create Announcement', errors: {}, values: {} });
+// 2. Show creation form
+app.get('/announcements', (req, res) => {
+  res.render('new', { title: 'Create Announcement', errors: {}, data: null });
 });
 
-// Route: Handle form submission with full server-side validation
-app.post('/new', async (req, res, next) => {
-  const { title, description, price, category, phone, email } = req.body;
+// 3. Handle form submission with strict server-side validation
+app.post('/announcements', async (req, res, next) => {
+  const { title, description, price, category, contactInfo } = req.body;
   const errors = {};
 
-  // 1. Mandatory fields validation
-  if (!title || title.trim().length < 3) errors.title = 'Title must be at least 3 characters long.';
-  if (!description || description.trim().length < 10) errors.description = 'Description must be at least 10 characters long.';
-  if (!price || parseFloat(price) <= 0) errors.price = 'Price must be a positive number greater than 0.';
-  if (!category) errors.category = 'Please select a valid category.';
+  // Criteria validation checks
+  if (!title || title.trim().length < 5) errors.title = 'Назва має бути не менше 5 символів';
+  if (!description || description.trim().length < 10) errors.description = 'Опис має бути не менше 10 символів';
+  if (!contactInfo || contactInfo.trim().length < 5) errors.contactInfo = 'Контактна інформація має бути не менше 5 символів';
   
-  // 2. Format validation (Email and Phone)
-  if (!email || !EMAIL_REGEX.test(email)) errors.email = 'Please provide a valid email address (e.g., name@domain.com).';
-  if (!phone || !PHONE_REGEX.test(phone)) errors.phone = 'Please provide a valid phone number (10-15 digits, e.g., +380991234567).';
+  if (!['sale', 'service', 'job', 'other'].includes(category)) {
+    errors.category = 'Оберіть категорію';
+  }
 
-  // If there are validation errors, re-render the form with error messages and old values
+  if (!price || isNaN(price) || Number(price) <= 0) {
+    errors.price = 'Ціна має бути додатним числом';
+  }
+
+  // If validation fails, re-render form with errors and preserve input data
   if (Object.keys(errors).length > 0) {
-    return res.render('new', { 
-      title: 'Create Announcement', 
-      errors, 
-      values: req.body 
+    return res.render('new', {
+      title: 'Create Announcement',
+      errors,
+      data: req.body
     });
   }
 
   try {
-    await prisma.announcement.create({
+    const newAnnouncement = await prisma.announcement.create({
       data: {
         title: title.trim(),
         description: description.trim(),
         price: parseFloat(price),
         category,
-        phone: phone.trim(),
-        email: email.trim(),
-      },
+        contactInfo: contactInfo.trim()
+      }
     });
 
-    res.redirect('/');
+    // Redirect to the newly created announcement page
+    res.redirect(`/announcements/${newAnnouncement.id}`);
   } catch (error) {
     next(error);
   }
 });
 
-app.get('/announcement/:id', async (req, res, next) => {
+// 4. View specific announcement details
+app.get('/announcements/:id', async (req, res, next) => {
   try {
     const id = parseInt(req.params.id, 10);
     if (isNaN(id)) return next();
 
     const announcement = await prisma.announcement.findUnique({ where: { id } });
-    if (!announcement) return res.status(404).render('404', { title: 'Announcement Not Found' });
+    
+    if (!announcement) {
+      return res.status(404).render('404', { title: 'Announcement Not Found' });
+    }
 
     res.render('announcement', { title: announcement.title, announcement });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// 5. Delete announcement endpoint
+app.delete('/announcements/:id', async (req, res, next) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    await prisma.announcement.delete({ where: { id } });
+    res.status(204).end(); // No content response on successful deletion
   } catch (error) {
     next(error);
   }
